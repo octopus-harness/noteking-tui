@@ -158,6 +158,18 @@ pub fn sort_notes(notes: &mut [Note]) {
     notes.sort_by(|a, b| {
         b.pinned
             .cmp(&a.pinned)
+            .then_with(|| {
+                if a.pinned && b.pinned {
+                    match (a.pinned_position, b.pinned_position) {
+                        (Some(pa), Some(pb)) => pa.cmp(&pb),
+                        (Some(_), None) => std::cmp::Ordering::Less,
+                        (None, Some(_)) => std::cmp::Ordering::Greater,
+                        (None, None) => std::cmp::Ordering::Equal,
+                    }
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
             .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
             .then_with(|| a.title.cmp(&b.title))
             .then_with(|| a.id.cmp(&b.id))
@@ -469,6 +481,10 @@ impl App {
         if let Err(e) = self.client.reorder_pinned(&ids) {
             self.set_status(format!("Reorder error: {}", e), true);
         } else {
+            for (idx, note) in self.notes.iter_mut().enumerate() {
+                note.pinned_position = Some(idx as u64);
+            }
+            self.load_pinned_notes();
             self.set_status("Reordered pinned notes", false);
         }
     }
@@ -1574,6 +1590,39 @@ mod tests {
         assert!(!notes[2].pinned);
         assert!(!notes[3].pinned);
         assert!(!notes[4].pinned);
+    }
+
+    #[test]
+    fn test_sort_notes_respects_pinned_position() {
+        let make_pinned = |id: u64, title: &str, pos: Option<u64>| Note {
+            id,
+            project_id: None,
+            project_name: None,
+            title: title.to_string(),
+            body: None,
+            pinned: true,
+            pinned_position: pos,
+            attachments_count: 0,
+            created_at: None,
+            updated_at: None,
+        };
+
+        let mut notes = vec![
+            make_test_note(1, "unpinned", false),
+            make_pinned(2, "alpha", None),
+            make_pinned(3, "zeta", Some(1)),
+            make_pinned(4, "middle", Some(0)),
+            make_pinned(5, "beta", Some(1)),
+            make_pinned(6, "gamma", None),
+        ];
+
+        sort_notes(&mut notes);
+
+        let titles: Vec<&str> = notes.iter().map(|n| n.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            vec!["middle", "beta", "zeta", "alpha", "gamma", "unpinned"]
+        );
     }
 
     #[test]
