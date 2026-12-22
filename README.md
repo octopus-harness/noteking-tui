@@ -64,8 +64,14 @@ Download the pre-built Apple Silicon (arm64) binary directly from GitHub release
 
 ```bash
 mkdir -p ~/.local/bin && \
-curl -fsSL https://github.com/leouofa/noteking-tui/releases/download/v1.2.1/noteking-tui -o ~/.local/bin/noteking-tui && \
+curl -fsSL https://github.com/octopus-harness/noteking-tui/releases/download/v1.2.2/noteking-tui -o ~/.local/bin/noteking-tui && \
 chmod +x ~/.local/bin/noteking-tui
+```
+
+Or install from crates.io:
+
+```bash
+cargo install noteking-tui
 ```
 
 #### PATH Setup
@@ -78,18 +84,27 @@ export PATH="$HOME/.local/bin:$PATH"
 
 #### macOS Gatekeeper Note
 
-If macOS blocks execution of the downloaded binary with a security prompt ("cannot be opened because the developer cannot be verified"), remove the quarantine attribute:
+The binary is unnotarized. If macOS blocks execution (a security prompt, or `SIGKILL` on first run), run the following on the downloaded binary:
 
 ```bash
+# macOS 15+ (Sequoia): the blocking attribute is com.apple.provenance
+xattr -d com.apple.provenance ~/.local/bin/noteking-tui
+
+# If it still gets SIGKILLed, ad-hoc re-sign — this is often the step that actually fixes it:
+codesign -s - --force ~/.local/bin/noteking-tui
+
+# Pre-Sequoia macOS: remove the quarantine attribute instead
 xattr -d com.apple.quarantine ~/.local/bin/noteking-tui
 ```
+
+Note: on macOS 15+ the `com.apple.quarantine` attribute is usually absent entirely, so removing it will fail with `No such xattr` — that's expected; use the `com.apple.provenance` step above.
 
 ### Building from Source
 
 Alternatively, clone the repository and build from source using Cargo:
 
 ```bash
-git clone https://github.com/leouofa/noteking-tui.git
+git clone https://github.com/octopus-harness/noteking-tui.git
 cd noteking-tui
 cargo build --release
 
